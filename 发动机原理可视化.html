@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>四冲程发动机原理可视化</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #0b0e14; }
+  #app { width: 100vw; height: 100vh; }
+
+  /* 顶部标题 */
+  #title {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+    color: #e8eef7; text-align: center; pointer-events: none; z-index: 10;
+  }
+  #title h1 { font-size: 20px; font-weight: 600; letter-spacing: 1px; }
+  #title p { font-size: 12px; color: #7d8aa0; margin-top: 4px; }
+
+  /* 左侧：当前冲程说明 */
+  #phasePanel {
+    position: fixed; top: 80px; left: 16px; width: 290px; z-index: 10;
+    background: rgba(18, 24, 36, 0.88); border: 1px solid #283449;
+    border-radius: 12px; padding: 16px 18px; color: #cdd6e4; backdrop-filter: blur(6px);
+  }
+  #phaseName { font-size: 22px; font-weight: 700; margin-bottom: 2px; display: flex; align-items: center; gap: 8px;}
+  #phaseEn { font-size: 12px; color: #6f7d93; margin-bottom: 10px; }
+  #phaseDot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  #phaseDesc { font-size: 13px; line-height: 1.7; color: #aeb9cc; }
+  .kv { margin-top: 12px; font-size: 12px; }
+  .kv div { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #222c3d; }
+  .kv span:last-child { color: #e8eef7; font-weight: 600; }
+
+  /* 右侧：四冲程进度 */
+  #stages {
+    position: fixed; top: 80px; right: 16px; width: 230px; z-index: 10;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .stage {
+    background: rgba(18, 24, 36, 0.8); border: 1px solid #283449; border-left: 4px solid #283449;
+    border-radius: 8px; padding: 10px 12px; color: #8b97ab; transition: all .25s;
+  }
+  .stage.active { color: #fff; border-left-color: var(--c); background: rgba(40, 52, 73, 0.92); box-shadow: 0 0 18px -6px var(--c);}
+  .stage b { font-size: 14px; }
+  .stage small { display: block; font-size: 11px; margin-top: 3px; color: #6f7d93; }
+  .stage.active small { color: #b8c3d6; }
+
+  /* 底部控制条 */
+  #controls {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 10;
+    display: flex; align-items: center; gap: 14px; background: rgba(18, 24, 36, 0.9);
+    border: 1px solid #283449; border-radius: 40px; padding: 10px 20px; color: #cdd6e4;
+  }
+  #controls button {
+    background: #243047; border: 1px solid #34415c; border-radius: 8px; cursor: pointer; color: #cdd6e4;
+    padding: 8px 16px; font-size: 13px; transition: .15s;
+  }
+  #controls button:hover { background: #2f3e5a; color: #fff; }
+  #controls .primary { background: #2563eb; border-color: #3b74f0; color: #fff; }
+  #controls .primary:hover { background: #3b74f0; }
+  #controls label { font-size: 12px; color: #8b97ab; display: flex; align-items: center; gap: 8px; }
+  #speed { width: 110px; accent-color: #2563eb; }
+  .sep { width: 1px; height: 24px; background: #2b3850; }
+
+  #hint { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); z-index: 9;
+    color:#566071; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="title">
+  <h1>四冲程内燃机 · 工作原理</h1>
+  <p>燃料的化学能 → 热能 → 活塞往复运动 → 曲轴旋转（机械能）</p>
+</div>
+
+<div id="phasePanel">
+  <div id="phaseName"><span id="phaseDot"></span><span id="phaseNameText">进气</span></div>
+  <div id="phaseEn">Intake Stroke</div>
+  <div id="phaseDesc">说明文字</div>
+  <div class="kv">
+    <div><span>曲轴转角</span><span id="kvAngle">0°</span></div>
+    <div><span>活塞位置</span><span id="kvPiston">下行</span></div>
+    <div><span>进气门</span><span id="kvIntake">开</span></div>
+    <div><span>排气门</span><span id="kvExhaust">关</span></div>
+  </div>
+</div>
+
+<div id="stages">
+  <div class="stage" data-i="0" style="--c:#4ade80"><b>① 进气冲程</b><small>活塞下行，吸入空气＋喷油</small></div>
+  <div class="stage" data-i="1" style="--c:#60a5fa"><b>② 压缩冲程</b><small>气门关闭，活塞上行压缩</small></div>
+  <div class="stage" data-i="2" style="--c:#f87171"><b>③ 做功冲程</b><small>火花塞点火，气体膨胀推活塞</small></div>
+  <div class="stage" data-i="3" style="--c:#a78bfa"><b>④ 排气冲程</b><small>活塞上行，排出废气</small></div>
+</div>
+
+<div id="hint">鼠标左键拖动旋转视角 · 滚轮缩放 · 右键平移</div>
+
+<div id="controls">
+  <button id="playBtn" class="primary">⏸ 暂停</button>
+  <button id="stepBtn">单步下一冲程 ⏭</button>
+  <div class="sep"></div>
+  <label>速度 <input type="range" id="speed" min="0.1" max="3" step="0.1" value="1"></label>
+  <div class="sep"></div>
+  <label><input type="checkbox" id="showGas" checked> 显示气体</label>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// ============================================================
+//  四冲程发动机可视化
+//  曲轴转 2 圈 (720°) = 一个完整工作循环 = 4 个冲程
+// ============================================================
+
+const PHASES = [
+  { name:'进气', en:'Intake Stroke', color:0x4ade80, hex:'#4ade80',
+    desc:'进气门打开，活塞从上止点向下运动，气缸容积增大形成负压，把新鲜空气吸入气缸。同时喷油器把汽油雾化喷入，与空气混合成可燃混合气。' },
+  { name:'压缩', en:'Compression Stroke', color:0x60a5fa, hex:'#60a5fa',
+    desc:'进、排气门全部关闭。活塞由下止点向上运动，把混合气压缩到很小的体积，压力和温度急剧升高，为高效燃烧做准备。' },
+  { name:'做功', en:'Power Stroke', color:0xf87171, hex:'#f87171',
+    desc:'活塞接近上止点时火花塞点火，混合气猛烈燃烧、急剧膨胀，高压气体把活塞强力向下推。这是唯一对外输出动力的冲程——热能在此转为机械能。' },
+  { name:'排气', en:'Exhaust Stroke', color:0xa78bfa, hex:'#a78bfa',
+    desc:'排气门打开，活塞由下止点向上运动，把燃烧后的废气挤出气缸。到达上止点后排气门关闭，下一个循环重新开始。' },
+];
+
+// ---------- 场景基础 ----------
+const app = document.getElementById('app');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0e14);
+scene.fog = new THREE.Fog(0x0b0e14, 30, 70);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 200);
+camera.position.set(14, 8, 20);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+app.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0, 2, 0);
+
+// ---------- 灯光 ----------
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const key = new THREE.DirectionalLight(0xffffff, 0.9);
+key.position.set(12, 18, 10); key.castShadow = true;
+key.shadow.mapSize.set(2048,2048);
+key.shadow.camera.left=-20; key.shadow.camera.right=20;
+key.shadow.camera.top=20; key.shadow.camera.bottom=-20;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x4488ff, 0.4);
+rim.position.set(-10, 5, -10); scene.add(rim);
+
+// 地面网格
+const grid = new THREE.GridHelper(60, 30, 0x223049, 0x182033);
+grid.position.y = -8;
+scene.add(grid);
+
+// ============================================================
+//  发动机几何参数（关键：曲柄-连杆机构）
+// ============================================================
+const CRANK_R = 2.4;     // 曲柄半径（曲轴中心到连杆轴颈）
+const ROD_L   = 7.0;     // 连杆长度
+const BORE_R  = 2.0;     // 气缸内半径（缸径/2）
+const CRANK_Y = 0;       // 曲轴中心高度
+const PISTON_H = 1.6;    // 活塞高度
+
+// 活塞销中心的 Y 坐标（标准曲柄滑块运动学）
+// theta = 0 时活塞在上止点(TDC)
+function pistonPinY(theta){
+  const s = Math.sin(theta), c = Math.cos(theta);
+  return CRANK_Y + CRANK_R*c + Math.sqrt(ROD_L*ROD_L - (CRANK_R*s)*(CRANK_R*s));
+}
+const TDC = pistonPinY(0);                 // 上止点
+const BDC = pistonPinY(Math.PI);           // 下止点
+
+// ============================================================
+//  构建发动机零件
+// ============================================================
+const engine = new THREE.Group();
+scene.add(engine);
+
+// ----- 1. 气缸体（半透明，方便看内部）-----
+const cylTopY = TDC + PISTON_H/2 + 1.2;          // 缸盖底面
+const cylBotY = BDC - PISTON_H/2 - 0.3;          // 缸套底
+const cylHeight = cylTopY - cylBotY;
+const cylinderMat = new THREE.MeshPhysicalMaterial({
+  color:0x9fb3d0, metalness:0.1, roughness:0.15,
+  transparent:true, opacity:0.16, transmission:0.6, side:THREE.DoubleSide,
+});
+const cylinder = new THREE.Mesh(
+  new THREE.CylinderGeometry(BORE_R+0.35, BORE_R+0.35, cylHeight, 48, 1, true),
+  cylinderMat
+);
+cylinder.position.y = (cylTopY+cylBotY)/2;
+engine.add(cylinder);
+
+// 散热片（缸体外壁的环）
+const finMat = new THREE.MeshStandardMaterial({color:0x5b6b86, metalness:0.6, roughness:0.4});
+for(let i=0;i<6;i++){
+  const fin = new THREE.Mesh(new THREE.TorusGeometry(BORE_R+0.55, 0.12, 8, 40), finMat);
+  fin.rotation.x = Math.PI/2;
+  fin.position.y = cylBotY + 1.5 + i*((cylHeight-2)/5);
+  engine.add(fin);
+}
+
+// ----- 2. 缸盖（顶部封闭）-----
+const headMat = new THREE.MeshStandardMaterial({color:0x44516b, metalness:0.5, roughness:0.45});
+const head = new THREE.Mesh(new THREE.CylinderGeometry(BORE_R+0.6, BORE_R+0.6, 1.4, 48), headMat);
+head.position.y = cylTopY + 0.7; head.castShadow = true;
+engine.add(head);
+const combustionCeilingY = cylTopY;   // 燃烧室顶面
+
+// ----- 3. 活塞 -----
+const pistonMat = new THREE.MeshStandardMaterial({color:0xc8d2e0, metalness:0.85, roughness:0.25});
+const piston = new THREE.Mesh(new THREE.CylinderGeometry(BORE_R, BORE_R, PISTON_H, 48), pistonMat);
+piston.castShadow = true;
+engine.add(piston);
+// 活塞环
+const ringMat = new THREE.MeshStandardMaterial({color:0x2c3445, metalness:0.7, roughness:0.5});
+const pistonRings = [];
+for(let i=0;i<3;i++){
+  const r = new THREE.Mesh(new THREE.TorusGeometry(BORE_R-0.02, 0.06, 8, 40), ringMat);
+  r.rotation.x = Math.PI/2;
+  pistonRings.push(r); engine.add(r);
+}
+
+// ----- 4. 连杆 -----
+const rodMat = new THREE.MeshStandardMaterial({color:0xb0bccd, metalness:0.8, roughness:0.3});
+const rod = new THREE.Mesh(new THREE.BoxGeometry(0.55, ROD_L, 0.9), rodMat);
+rod.castShadow = true;
+engine.add(rod);
+// 连杆大端（包住曲柄销）
+const rodBigEnd = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.32, 12, 32), rodMat);
+engine.add(rodBigEnd);
+
+// ----- 5. 曲轴 -----
+const crankMat = new THREE.MeshStandardMaterial({color:0x8893a6, metalness:0.85, roughness:0.3});
+const crankGroup = new THREE.Group();
+crankGroup.position.y = CRANK_Y;
+engine.add(crankGroup);
+// 主轴颈（旋转中心，沿 Z 轴）
+const mainJournal = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7, 8, 32), crankMat);
+mainJournal.rotation.x = Math.PI/2; crankGroup.add(mainJournal);
+// 曲柄销（连杆大端套在它上面，偏离中心 CRANK_R）
+const crankPin = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,2.2,24), crankMat);
+crankPin.rotation.x = Math.PI/2;
+crankGroup.add(crankPin);
+// 曲柄臂（把主轴颈和曲柄销连起来 + 配重）
+const arms = [];
+for(const z of [-1.2, 1.2]){
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(CRANK_R+1.4, 1.8, 0.45),
+    new THREE.MeshStandardMaterial({color:0x70809b, metalness:0.82, roughness:0.33}));
+  arm.position.z = z;
+  arm.castShadow = true;
+  crankGroup.add(arm);
+  arms.push(arm);
+}
+
+// 飞轮（曲轴一端的大圆盘，储存动能让转动平稳）
+const flywheel = new THREE.Mesh(
+  new THREE.CylinderGeometry(3.4, 3.4, 0.7, 48),
+  new THREE.MeshStandardMaterial({color:0x55617a, metalness:0.85, roughness:0.35})
+);
+flywheel.rotation.x = Math.PI/2;
+flywheel.position.z = 4.6;
+flywheel.castShadow = true;
+crankGroup.add(flywheel);
+// 飞轮标记（看转动）
+const mark = new THREE.Mesh(new THREE.BoxGeometry(0.4,2.6,0.2),
+  new THREE.MeshStandardMaterial({color:0xffb020, emissive:0x442200}));
+mark.position.set(0,0,5.0);
+crankGroup.add(mark);
+
+// ============================================================
+//  气门 (Valves) —— 进气门 & 排气门
+// ============================================================
+function makeValve(xOffset, colorHex){
+  const g = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,2.6,16),
+    new THREE.MeshStandardMaterial({color:0xcad3e0, metalness:0.8, roughness:0.3}));
+  const headV = new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,0.22,24),
+    new THREE.MeshStandardMaterial({color:colorHex, metalness:0.6, roughness:0.4}));
+  headV.position.y = -1.45;
+  g.add(stem); g.add(headV);
+  g.position.set(xOffset, cylTopY + 1.6, 0);
+  g.userData.head = headV;
+  engine.add(g);
+  return g;
+}
+const intakeValve  = makeValve(-1.0, 0x4ade80);   // 进气门（绿）
+const exhaustValve = makeValve( 1.0, 0xf87171);   // 排气门（红）
+
+// 进气道 / 排气道（示意管）
+function makePort(x, colorHex){
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,3,20),
+    new THREE.MeshStandardMaterial({color:colorHex, metalness:0.3, roughness:0.6, transparent:true, opacity:0.5}));
+  m.position.set(x>0? x+1.6 : x-1.6, cylTopY+2.4, 0);
+  m.rotation.z = x>0? -Math.PI/4 : Math.PI/4;
+  engine.add(m);
+  return m;
+}
+makePort(-1.0, 0x4ade80);
+makePort( 1.0, 0xf87171);
+
+// ============================================================
+//  火花塞 (Spark Plug) + 火花
+// ============================================================
+const sparkPlug = new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.34,1.4,20),
+  new THREE.MeshStandardMaterial({color:0xd9a441, metalness:0.7, roughness:0.4}));
+sparkPlug.position.set(0, cylTopY+1.7, 0);
+engine.add(sparkPlug);
+// 火花（点火瞬间发光）
+const sparkLight = new THREE.PointLight(0x88ccff, 0, 8);
+sparkLight.position.set(0, cylTopY-0.2, 0);
+engine.add(sparkLight);
+const sparkCore = new THREE.Mesh(new THREE.SphereGeometry(0.25,16,16),
+  new THREE.MeshBasicMaterial({color:0xaad4ff}));
+sparkCore.position.copy(sparkLight.position);
+sparkCore.visible = false;
+engine.add(sparkCore);
+
+// ============================================================
+//  气缸内气体（颜色随冲程变化）+ 燃烧火焰
+// ============================================================
+const gasMat = new THREE.MeshBasicMaterial({color:0x4ade80, transparent:true, opacity:0.22, depthWrite:false});
+const gas = new THREE.Mesh(new THREE.CylinderGeometry(BORE_R-0.08, BORE_R-0.08, 1, 40, 1, false), gasMat);
+engine.add(gas);
+
+// 燃烧火焰光
+const fireLight = new THREE.PointLight(0xff5522, 0, 14);
+fireLight.position.set(0, cylTopY-1, 0);
+engine.add(fireLight);
+
+// 喷油 / 燃烧粒子系统
+function makeParticles(count, color){
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count*3);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const mat = new THREE.PointsMaterial({color, size:0.18, transparent:true, opacity:0.9, depthWrite:false, blending:THREE.AdditiveBlending});
+  const pts = new THREE.Points(geo, mat);
+  pts.userData = { vel: [], life: [], count };
+  for(let i=0;i<count;i++){ pts.userData.vel.push(new THREE.Vector3()); pts.userData.life.push(0); }
+  engine.add(pts);
+  return pts;
+}
+const fuelParticles = makeParticles(80, 0xffd166);   // 喷油（黄色雾）
+const fireParticles = makeParticles(120, 0xff6a2b);  // 燃烧火焰（橙红）
+
+function spawnFuel(){
+  const p = fuelParticles, arr = p.geometry.attributes.position.array;
+  for(let i=0;i<p.userData.count;i++){
+    if(p.userData.life[i] <= 0 && Math.random()<0.3){
+      // 从进气门位置喷入
+      arr[i*3]= -1.0 + (Math.random()-0.5)*0.4;
+      arr[i*3+1]= cylTopY-0.3;
+      arr[i*3+2]= (Math.random()-0.5)*0.4;
+      p.userData.vel[i].set((Math.random()-0.5)*0.06, -0.12-Math.random()*0.08, (Math.random()-0.5)*0.06);
+      p.userData.life[i]=1;
+    }
+  }
+}
+function spawnFire(){
+  const p = fireParticles, arr = p.geometry.attributes.position.array;
+  for(let i=0;i<p.userData.count;i++){
+    if(p.userData.life[i] <= 0){
+      const a = Math.random()*Math.PI*2, r = Math.random()*(BORE_R-0.4);
+      arr[i*3]= Math.cos(a)*r;
+      arr[i*3+1]= cylTopY-0.5;
+      arr[i*3+2]= Math.sin(a)*r;
+      p.userData.vel[i].set((Math.random()-0.5)*0.1, -0.05-Math.random()*0.15, (Math.random()-0.5)*0.1);
+      p.userData.life[i]=1;
+    }
+  }
+}
+function updateParticles(p, dt){
+  const arr = p.geometry.attributes.position.array;
+  let anyAlive=false;
+  for(let i=0;i<p.userData.count;i++){
+    if(p.userData.life[i]>0){
+      arr[i*3]   += p.userData.vel[i].x;
+      arr[i*3+1] += p.userData.vel[i].y;
+      arr[i*3+2] += p.userData.vel[i].z;
+      p.userData.life[i] -= dt*1.8;
+      anyAlive=true;
+    } else {
+      arr[i*3+1] = -999; // 藏起来
+    }
+  }
+  p.geometry.attributes.position.needsUpdate = true;
+  p.material.opacity = anyAlive ? 0.9 : 0;
+}
+
+// ============================================================
+//  动画状态
+// ============================================================
+let crankAngle = 0;          // 当前曲轴角度（弧度），0..4π 一个循环
+let playing = true;
+let speed = 1;
+let stepTarget = null;       // 单步模式目标角度
+let sparkTimer = 0;
+
+const phaseColors = PHASES.map(p=>new THREE.Color(p.color));
+
+// DOM 引用
+const elPhaseName = document.getElementById('phaseNameText');
+const elPhaseEn   = document.getElementById('phaseEn');
+const elPhaseDesc = document.querySelector('#phaseDesc');
+const elDot       = document.getElementById('phaseDot');
+const elAngle     = document.getElementById('kvAngle');
+const elPiston    = document.getElementById('kvPiston');
+const elIntake    = document.getElementById('kvIntake');
+const elExhaust   = document.getElementById('kvExhaust');
+const stageEls    = [...document.querySelectorAll('.stage')];
+
+function currentPhase(angle){
+  // angle: 0..4π。每 π（半圈 180°）一个冲程
+  return Math.floor((angle % (4*Math.PI)) / Math.PI) % 4;
+}
+
+// 气门开度：返回 0(关)~1(全开)
+function valveLift(angle){
+  const a = angle % (4*Math.PI);
+  let intake=0, exhaust=0;
+  // 进气：约 0~180°（第1冲程）
+  if(a < Math.PI) intake = Math.sin(a);                       // 0→1→0
+  // 排气：约 540~720°（第4冲程）
+  if(a > 3*Math.PI) exhaust = Math.sin(a - 3*Math.PI);
+  return {intake, exhaust};
+}
+
+function updateEngine(){
+  const theta = crankAngle;
+
+  // --- 曲轴旋转 ---
+  crankGroup.rotation.z = -theta;
+  // 曲柄销实际位置（绕曲轴中心）
+  const pinX = CRANK_R * Math.sin(theta);
+  const pinY = CRANK_Y + CRANK_R * Math.cos(theta);
+  // 把曲柄销/连杆大端/曲柄臂放到偏心位置（它们随曲轴一起转，用group旋转已处理大端，这里手动放销）
+  crankPin.position.set(0, CRANK_R, 0); // 在group局部坐标系里，销固定在 +Y 半径处，随group旋转
+  arms.forEach(a=>a.position.y = CRANK_R/2);
+
+  // --- 活塞（沿 Y 上下）---
+  const py = pistonPinY(theta);
+  piston.position.set(0, py, 0);
+  pistonRings.forEach((r,i)=> r.position.set(0, py + 0.5 - i*0.45, 0));
+
+  // --- 连杆：连接 活塞销(0,py) 与 曲柄销(pinX,pinY) ---
+  const topX=0, topY=py;          // 活塞销
+  const botX=pinX, botY=pinY;     // 曲柄销
+  const midX=(topX+botX)/2, midY=(topY+botY)/2;
+  rod.position.set(midX, midY, 0);
+  const dx=botX-topX, dy=botY-topY;
+  rod.rotation.z = Math.atan2(dx, -dy);    // 让杆的Y轴对准两点连线
+  const len = Math.hypot(dx,dy);
+  rod.scale.y = len/ROD_L;
+  rodBigEnd.position.set(botX, botY, 0);
+
+  // --- 气体体积：填充活塞顶到缸盖之间 ---
+  const pistonTopY = py + PISTON_H/2;
+  const gasHeight = Math.max(0.2, combustionCeilingY - pistonTopY);
+  gas.scale.y = gasHeight;
+  gas.position.set(0, (combustionCeilingY + pistonTopY)/2, 0);
+
+  // --- 气门升程 ---
+  const lift = valveLift(theta);
+  intakeValve.position.y  = cylTopY + 1.6 + lift.intake*0.0 - lift.intake*0.0; // 头部下移表现开
+  intakeValve.userData.head.position.y  = -1.45 - lift.intake*0.55;
+  exhaustValve.userData.head.position.y = -1.45 - lift.exhaust*0.55;
+
+  // --- 当前冲程 ---
+  const phase = currentPhase(theta);
+  const a = theta % (4*Math.PI);
+
+  // 气体颜色随冲程
+  let targetColor;
+  if(phase===0) targetColor = phaseColors[0];        // 进气：绿（新鲜混合气）
+  else if(phase===1) targetColor = phaseColors[1];   // 压缩：蓝
+  else if(phase===2) targetColor = new THREE.Color(0xff5522); // 做功：火红
+  else targetColor = new THREE.Color(0x777f8c);      // 排气：灰（废气）
+  gas.material.color.lerp(targetColor, 0.15);
+  // 压缩时气体更浓
+  const compress = phase===1 ? 0.45 : 0.22;
+  gas.material.opacity += ((phase===2?0.4:compress) - gas.material.opacity)*0.1;
+
+  // --- 喷油（进气冲程）---
+  if(phase===0) spawnFuel();
+  updateParticles(fuelParticles, 0.016);
+
+  // --- 点火 + 燃烧（做功冲程开始：360°附近）---
+  // a 在 2π 附近 = 上止点点火时刻
+  const ignitePoint = 2*Math.PI;
+  if(a > ignitePoint - 0.05 && a < ignitePoint + 0.05 && sparkTimer<=0){
+    sparkTimer = 0.6;  // 触发火花
+  }
+  if(sparkTimer>0){
+    sparkTimer -= 0.016;
+    const f = Math.max(0, sparkTimer/0.6);
+    sparkLight.intensity = 6*f + Math.random()*2;
+    sparkCore.visible = true;
+    sparkCore.scale.setScalar(0.6+Math.random()*0.6);
+  } else {
+    sparkLight.intensity *= 0.8;
+    sparkCore.visible = false;
+  }
+  // 燃烧火焰：做功冲程前半段
+  if(phase===2 && a < ignitePoint + 1.2){
+    spawnFire();
+    fireLight.intensity = 8 + Math.random()*4;
+    fireLight.position.y = combustionCeilingY-1;
+  } else {
+    fireLight.intensity *= 0.85;
+  }
+  updateParticles(fireParticles, 0.016);
+
+  // --- 更新 UI ---
+  const P = PHASES[phase];
+  elPhaseName.textContent = P.name;
+  elPhaseEn.textContent   = P.en;
+  elPhaseDesc.textContent = P.desc;
+  elDot.style.background  = P.hex;
+  elAngle.textContent     = Math.round(a*180/Math.PI) + '°';
+  const goingDown = (phase===0||phase===2);
+  elPiston.textContent    = goingDown ? '下行 ↓' : '上行 ↑';
+  elIntake.textContent    = lift.intake>0.05 ? '开 ('+Math.round(lift.intake*100)+'%)' : '关';
+  elExhaust.textContent   = lift.exhaust>0.05 ? '开 ('+Math.round(lift.exhaust*100)+'%)' : '关';
+  elIntake.style.color    = lift.intake>0.05 ? '#4ade80' : '#e8eef7';
+  elExhaust.style.color   = lift.exhaust>0.05 ? '#f87171' : '#e8eef7';
+
+  stageEls.forEach((el,i)=> el.classList.toggle('active', i===phase));
+}
+
+// ============================================================
+//  主循环
+// ============================================================
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if(playing){
+    const w = 1.6 * speed;            // 角速度
+    crankAngle += w * dt;
+    if(crankAngle > 4*Math.PI) crankAngle -= 4*Math.PI;
+
+    // 单步模式：到达目标停下
+    if(stepTarget!==null){
+      // 处理跨越 0 的情况
+      let reached=false;
+      const a = crankAngle % (4*Math.PI);
+      if(stepTarget===0){ if(a < 0.1 || a > 4*Math.PI-0.1) reached=true; }
+      else if(a >= stepTarget) reached = true;
+      if(reached){ playing=false; stepTarget=null; updatePlayBtn(); }
+    }
+  }
+
+  updateEngine();
+  controls.update();
+  // 气体显隐
+  gas.visible = document.getElementById('showGas').checked;
+  renderer.render(scene, camera);
+}
+animate();
+
+// ============================================================
+//  交互控件
+// ============================================================
+const playBtn = document.getElementById('playBtn');
+function updatePlayBtn(){ playBtn.textContent = playing ? '⏸ 暂停' : '▶ 播放'; playBtn.classList.toggle('primary', !playing? false:true);}
+playBtn.onclick = ()=>{ playing=!playing; stepTarget=null; updatePlayBtn(); };
+
+document.getElementById('stepBtn').onclick = ()=>{
+  // 跳到下一个冲程边界（每 π 一个）
+  const a = crankAngle % (4*Math.PI);
+  const nextBoundary = (Math.floor(a/Math.PI)+1) * Math.PI;
+  stepTarget = nextBoundary >= 4*Math.PI ? 0 : nextBoundary;
+  playing = true; updatePlayBtn();
+};
+
+document.getElementById('speed').oninput = e=> speed = parseFloat(e.target.value);
+
+// 点击右侧冲程，跳转到该冲程起点
+stageEls.forEach(el=>{
+  el.style.cursor='pointer';
+  el.onclick = ()=>{
+    const i = +el.dataset.i;
+    crankAngle = i*Math.PI + 0.01;
+    sparkTimer = 0;
+    playing=false; stepTarget=null; updatePlayBtn();
+  };
+});
+
+// 自适应
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+updatePlayBtn();
+</script>
+</body>
+</html>
