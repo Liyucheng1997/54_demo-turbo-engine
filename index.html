@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ferrari F154 V8 双涡轮发动机 · 原理与动力传递可视化</title>
+<meta name="description" content="以法拉利 488/F8 的 3.9L V8 双涡轮 F154 发动机为原型的参数化 3D 可视化：平面曲轴、四冲程、配气、涡轮增压与从活塞到车轮的动力传递。">
+<style>
+  :root{ --bg:#0a0d13; --panel:rgba(14,18,26,.86); --line:#232c3c; --txt:#d6dde8; --dim:#7f8ba0; --red:#e3172b; --acc:#ffc857; --blue:#4d9dff; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--txt);font-size:13px}
+  #app{position:fixed;inset:0}
+  #labels{position:fixed;inset:0;pointer-events:none}
+  .lbl{color:#c9d3e3;font-size:11px;background:rgba(10,13,19,.65);border:1px solid #2a3446;padding:2px 7px;border-radius:4px;white-space:nowrap;letter-spacing:.3px}
+  .lbl.num{background:rgba(227,23,43,.85);border-color:#ff5262;color:#fff;font-weight:700;padding:1px 6px}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:var(--bg);z-index:100;color:var(--dim)}
+  #loading .bar{width:220px;height:3px;background:#1a2130;border-radius:2px;overflow:hidden}
+  #loading .bar i{display:block;height:100%;width:40%;background:var(--red);animation:ld 1s infinite alternate}
+  @keyframes ld{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+
+  .panel{position:fixed;z-index:10;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);color:var(--txt)}
+  .panel h3{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim);font-weight:600;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+
+  #title{top:14px;left:16px;padding:12px 16px;max-width:360px}
+  #title h1{font-size:17px;font-weight:700;letter-spacing:.5px;color:#fff}
+  #title h1 span{color:var(--red)}
+  #title p{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.5}
+  #title .spec{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:11px;color:#a9b4c6}
+  #title .spec b{color:#fff;font-weight:600}
+
+  #left{top:128px;left:16px;width:288px;padding:12px 14px;max-height:calc(100vh - 150px);overflow:auto}
+  .g{margin-bottom:9px}
+  .g .lab{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;color:#b9c3d4}
+  .g .lab b{color:#fff;font-variant-numeric:tabular-nums}
+  .g .lab small{color:var(--dim);font-size:10px;margin-left:4px}
+  .bar{height:6px;background:#161c28;border-radius:4px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;border-radius:4px;transition:width .08s linear}
+  #rpmF{background:linear-gradient(90deg,#4d9dff,#ff4d6d 85%,#ff1744)} #tqF{background:linear-gradient(90deg,#3ddc97,#ffc857)} #pwF{background:linear-gradient(90deg,#ffc857,#ff5a3c)} #bstF{background:linear-gradient(90deg,#5ac8fa,#a78bfa)} #spdF{background:linear-gradient(90deg,#9aa3ad,#fff)}
+  .row{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:12px;color:#b9c3d4}
+  .row label{flex:none;width:58px;color:var(--dim)}
+  .row input[type=range]{flex:1;accent-color:var(--red);height:20px}
+  .row select,.row button{background:#1a2130;border:1px solid #2c3648;color:#e6ecf5;border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer}
+  .row button:hover{background:#26304a}
+  .row button.primary{background:var(--red);border-color:#ff4b5c;color:#fff;font-weight:600}
+  .row .v{width:64px;text-align:right;color:#fff;font-variant-numeric:tabular-nums;flex:none}
+  .chk{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;font-size:12px;color:#b9c3d4}
+  .chk label{display:flex;align-items:center;gap:5px;cursor:pointer}
+  .chk input{accent-color:var(--red)}
+  .cams{display:flex;flex-wrap:wrap;gap:5px}
+  .cams button{background:#1a2130;border:1px solid #2c3648;color:#c9d3e3;border-radius:6px;padding:4px 9px;font-size:11.5px;cursor:pointer}
+  .cams button:hover{background:#26304a;color:#fff}
+  .sec{margin-top:10px}
+
+  #right{top:14px;right:16px;width:300px;padding:12px 14px;max-height:calc(100vh - 36px);overflow:auto}
+  table.cyl{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums}
+  table.cyl th{color:var(--dim);font-weight:500;text-align:left;padding:2px 4px;font-size:10.5px}
+  table.cyl td{padding:2px 4px;border-top:1px solid #182030}
+  table.cyl td.st{font-weight:600;border-radius:3px}
+  table.cyl tr.sel td{background:rgba(255,200,87,.08)}
+  table.cyl tr{cursor:pointer}
+  .fo{display:flex;gap:4px;margin:8px 0 4px}
+  .fo span{flex:1;text-align:center;padding:4px 0;border-radius:5px;background:#161c28;color:#8e9ab0;font-weight:700;font-size:12px;border:1px solid #1f2836;transition:.1s}
+  .fo span.on{background:var(--red);color:#fff;border-color:#ff5262;box-shadow:0 0 10px rgba(227,23,43,.6)}
+  .note{font-size:11px;color:var(--dim);line-height:1.55}
+  .note b{color:var(--acc)}
+  canvas.chart{width:100%;height:150px;display:block;background:#0c1017;border-radius:8px;border:1px solid #182030}
+  canvas#vtChart{height:170px}
+  .chart-h{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--dim);margin:8px 0 4px}
+  .chart-h select{background:#1a2130;border:1px solid #2c3648;color:#e6ecf5;border-radius:5px;padding:1px 4px;font-size:11px}
+
+  #chain{bottom:16px;left:50%;transform:translateX(-50%);padding:9px 12px;display:flex;align-items:center;gap:4px;max-width:calc(100vw - 660px);overflow-x:auto;white-space:nowrap}
+  #chain .c{padding:5px 9px;border-radius:7px;background:#141a26;border:1px solid #222b3b;font-size:11.5px;color:#aeb8ca;cursor:pointer;transition:.15s;flex:none}
+  #chain .c:hover,#chain .c.hot{background:#2a1c1e;border-color:var(--red);color:#fff}
+  #chain .c.act{border-color:var(--acc);color:var(--acc)}
+  #chain .a{color:#3a4457;font-size:12px;flex:none}
+
+  #tip{position:fixed;z-index:20;pointer-events:none;background:rgba(10,13,19,.94);border:1px solid #3a4557;border-left:3px solid var(--red);border-radius:8px;padding:8px 11px;max-width:300px;display:none;font-size:12px;line-height:1.55;color:#cfd7e4}
+  #tip b{display:block;color:#fff;margin-bottom:3px;font-size:12.5px}
+  #info{bottom:16px;left:16px;width:340px;padding:12px 14px;display:none;font-size:12px;line-height:1.6;color:#cfd7e4;border-left:3px solid var(--red)}
+  #info b{display:block;color:#fff;font-size:13px;margin-bottom:4px}
+  #info .x{position:absolute;top:8px;right:10px;color:var(--dim);cursor:pointer;font-size:14px}
+  #hint{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);color:#4a5568;font-size:11px;z-index:9;pointer-events:none;white-space:nowrap}
+  #stroke-legend{display:flex;gap:6px;margin-top:6px;font-size:10.5px;color:var(--dim)}
+  #stroke-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+
+  @media (max-width:1100px){ #chain{max-width:calc(100vw - 32px);bottom:8px} #hint{display:none} #info{display:none!important} }
+  @media (max-width:820px){ #right{display:none} #left{width:250px;top:140px} #title{max-width:250px} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="labels"></div>
+<div id="loading"><div>正在构建 V8 发动机模型…</div><div class="bar"><i></i></div></div>
+
+<div id="title" class="panel">
+  <h1><span>Ferrari</span> F154 CB · 3.9 L V8 双涡轮</h1>
+  <p>488 GTB / F8 Tributo 的动力核心 —— 从燃油喷射、点火、活塞做功到曲轴、变速箱、车轮的完整能量传递路径。</p>
+  <div class="spec">
+    <span>缸径×行程 <b>86.5 × 83 mm</b></span><span>排量 <b>3902 cc</b></span><span>压缩比 <b>9.4:1</b></span>
+    <span>夹角 <b>90°</b></span><span>曲轴 <b>平面 (180°)</b></span><span>点火 <b>1-8-3-6-4-5-2-7</b></span>
+    <span>最大功率 <b>720 cv @ 8000</b></span><span>最大扭矩 <b>770 Nm @ 3250</b></span>
+  </div>
+</div>
+
+<div id="left" class="panel">
+  <h3>运行状态</h3>
+  <div class="g"><div class="lab"><span>转速</span><b><span id="rpmV">0</span><small>rpm</small></b></div><div class="bar"><i id="rpmF"></i></div></div>
+  <div class="g"><div class="lab"><span>扭矩 <small>平均 / 瞬时</small></span><b><span id="tqV">0</span> / <span id="tqiV">0</span><small>Nm</small></b></div><div class="bar"><i id="tqF"></i></div></div>
+  <div class="g"><div class="lab"><span>功率</span><b><span id="pwV">0</span><small>kW</small> · <span id="cvV">0</span><small>cv</small></b></div><div class="bar"><i id="pwF"></i></div></div>
+  <div class="g"><div class="lab"><span>增压 <small>涡轮 <span id="trpmV">0</span> rpm</small></span><b><span id="bstV">0.00</span><small>bar</small></b></div><div class="bar"><i id="bstF"></i></div></div>
+  <div class="g"><div class="lab"><span>车速 <small>挡位 <span id="gearV">3</span> · 车轮 <span id="wrpmV">0</span> rpm</small></span><b><span id="spdV">0</span><small>km/h</small></b></div><div class="bar"><i id="spdF"></i></div></div>
+
+  <h3 class="sec">控制</h3>
+  <div class="row"><label>油门</label><input type="range" id="thr" min="0" max="100" value="15"><span class="v" id="thrV">15%</span></div>
+  <div class="row"><label>挡位</label><select id="gear"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select>
+    <label style="width:auto">慢放</label><input type="range" id="slow" min="0" max="100" value="45"><span class="v" id="slowV">1:400</span></div>
+  <div class="row"><button id="play" class="primary">⏸ 暂停</button><button id="step">单步 +10°</button><button id="stepStroke">下一冲程</button></div>
+  <div class="row"><label>透视度</label><input type="range" id="opa" min="0" max="100" value="15"><span class="v" id="opaV">X 射线</span></div>
+
+  <h3 class="sec">图层</h3>
+  <div class="chk">
+    <label><input type="checkbox" data-layer="block" checked>缸体 / 缸套</label>
+    <label><input type="checkbox" data-layer="head" checked>缸盖 / 配气</label>
+    <label><input type="checkbox" data-layer="intake" checked>进气 / 中冷</label>
+    <label><input type="checkbox" data-layer="exhaust" checked>排气 / 涡轮</label>
+    <label><input type="checkbox" data-layer="drive" checked>传动系统</label>
+    <label><input type="checkbox" data-layer="flow" checked>气流粒子</label>
+    <label><input type="checkbox" data-layer="labels" checked>标注</label>
+    <label><input type="checkbox" id="autoRot">自动环绕</label>
+  </div>
+
+  <h3 class="sec">视角</h3>
+  <div class="cams">
+    <button data-cam="overview">总览</button><button data-cam="front">正视 V 型</button><button data-cam="crank">曲轴</button>
+    <button data-cam="head">缸盖配气</button><button data-cam="turbo">涡轮</button><button data-cam="drive">传动</button><button data-cam="top">俯视</button>
+  </div>
+</div>
+
+<div id="right" class="panel">
+  <h3>各缸状态 <span style="float:right;font-weight:400;text-transform:none;letter-spacing:0">曲轴 <b id="angV" style="color:#fff">0</b>°</span></h3>
+  <table class="cyl"><thead><tr><th>缸</th><th>列</th><th>冲程</th><th>循环角</th><th>缸压</th><th>气门</th></tr></thead><tbody id="cylBody"></tbody></table>
+  <div id="stroke-legend"><span><i style="background:#ff8a2a"></i>做功</span><span><i style="background:#9aa3ad"></i>排气</span><span><i style="background:#4d9dff"></i>进气</span><span><i style="background:#d8e6ff"></i>压缩</span></div>
+  <div class="fo" id="fo"></div>
+  <div class="note">点火顺序 <b>1-8-3-6-4-5-2-7</b>：平面曲轴让左右列<b>交替</b>做功，每 90° 一次，8 缸在 720° 内均匀接力。同一曲柄销上的两缸（1&5、2&6…）相差 90°。</div>
+
+  <div class="chart-h"><span>p-V 示功图（简化 Otto 循环）</span><select id="pvSel"></select></div>
+  <canvas class="chart" id="pvChart"></canvas>
+  <div class="chart-h"><span>曲轴瞬时扭矩（8 缸叠加，最近 720°）</span><span id="tqStat"></span></div>
+  <canvas class="chart" id="tqChart"></canvas>
+  <div class="chart-h"><span>配气相位（外环进气 · 内环排气）</span><span>相对做功上止点</span></div>
+  <canvas class="chart" id="vtChart"></canvas>
+</div>
+
+<div id="chain" class="panel"></div>
+<div id="hint">拖动旋转 · 滚轮缩放 · 悬停零件查看说明 · 点击底部链条高亮对应零件</div>
+<div id="tip"></div>
+<div id="info" class="panel"><span class="x" id="infoX">✕</span><b id="infoT"></b><span id="infoD"></span></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS2DRenderer.js"></script>
+<script src="js/spec.js?v=3"></script>
+<script src="js/physics.js?v=3"></script>
+<script src="js/model.js?v=3"></script>
+<script src="js/main.js?v=3"></script>
+</body>
+</html>

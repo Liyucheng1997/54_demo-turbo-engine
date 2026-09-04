@@ -10,3 +10,6 @@ desktop.ini
 
 # Logs
 *.log
+
+# Claude dev preview
+.claude/
