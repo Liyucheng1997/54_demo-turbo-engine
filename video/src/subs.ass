@@ -1,0 +1,37 @@
+﻿[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sub,Microsoft YaHei,56,&H00FFFFFF,&H00FFFFFF,&H00140D0A,&H96000000,-1,0,0,0,100,100,2,0,1,3.2,1.5,2,60,60,104,1
+Style: Tag,Microsoft YaHei,30,&H00FFFFFF,&H00FFFFFF,&H002B17E3,&H002B17E3,-1,0,0,0,100,100,3,0,3,9,0,2,60,60,188,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.44,0:00:04.51,Sub,,0,0,0,,{\fad(120,120)}一台发动机  是怎样把燃油变成速度的？
+Dialogue: 0,0:00:05.10,0:00:07.97,Sub,,0,0,0,,{\fad(120,120)}秘密就藏在气缸里的四冲程循环
+Dialogue: 0,0:00:07.97,0:00:11.84,Sub,,0,0,0,,{\fad(120,120)}进气、压缩、做功、排气
+Dialogue: 1,0:00:05.14,0:00:07.94,Tag,,0,0,0,,{\fad(250,300)}① 四冲程循环
+Dialogue: 0,0:00:12.43,0:00:15.38,Sub,,0,0,0,,{\fad(120,120)}活塞下行吸入空气  上行把它压缩
+Dialogue: 0,0:00:15.38,0:00:18.26,Sub,,0,0,0,,{\fad(120,120)}火花塞点火  燃烧膨胀猛推活塞
+Dialogue: 0,0:00:18.26,0:00:21.28,Sub,,0,0,0,,{\fad(120,120)}最后  废气被排出气缸
+Dialogue: 1,0:00:12.47,0:00:15.27,Tag,,0,0,0,,{\fad(250,300)}① 四冲程循环
+Dialogue: 0,0:00:21.87,0:00:24.93,Sub,,0,0,0,,{\fad(120,120)}这是法拉利F154双涡轮V8
+Dialogue: 0,0:00:24.93,0:00:28.24,Sub,,0,0,0,,{\fad(120,120)}八个气缸按1-8-3-6-4-5-2-7的顺序接力
+Dialogue: 0,0:00:28.24,0:00:31.49,Sub,,0,0,0,,{\fad(120,120)}曲轴每转90°  就有一缸点火
+Dialogue: 1,0:00:21.91,0:00:24.71,Tag,,0,0,0,,{\fad(250,300)}② 法拉利 F154 V8
+Dialogue: 0,0:00:32.08,0:00:34.70,Sub,,0,0,0,,{\fad(120,120)}活塞通过连杆推动平面曲轴
+Dialogue: 0,0:00:34.70,0:00:38.17,Sub,,0,0,0,,{\fad(120,120)}把往复直线运动  变成连续的旋转
+Dialogue: 1,0:00:32.12,0:00:34.92,Tag,,0,0,0,,{\fad(250,300)}③ 曲柄连杆
+Dialogue: 0,0:00:38.76,0:00:41.58,Sub,,0,0,0,,{\fad(120,120)}排出的废气也不浪费  它冲击涡轮
+Dialogue: 0,0:00:41.58,0:00:45.14,Sub,,0,0,0,,{\fad(120,120)}带动压气机  把更多空气压进气缸
+Dialogue: 1,0:00:38.80,0:00:41.60,Tag,,0,0,0,,{\fad(250,300)}④ 涡轮增压
+Dialogue: 0,0:00:45.73,0:00:50.14,Sub,,0,0,0,,{\fad(120,120)}最后  动力经过飞轮、双离合、变速箱和差速器
+Dialogue: 0,0:00:50.14,0:00:51.91,Sub,,0,0,0,,{\fad(120,120)}送到车轮
+Dialogue: 1,0:00:45.77,0:00:48.57,Tag,,0,0,0,,{\fad(250,300)}⑤ 动力传递
+Dialogue: 0,0:00:52.50,0:00:53.71,Sub,,0,0,0,,{\fad(120,120)}燃油的化学能
+Dialogue: 0,0:00:53.71,0:00:56.52,Sub,,0,0,0,,{\fad(120,120)}就这样变成了飞驰的速度

@@ -1,0 +1,8 @@
+# 生成视频时的中间产物
+src/clips/
+src/audio/
+src/fonts/
+src/*.mp4
+src/*.jpg
+src/*.raw
+src/__pycache__/

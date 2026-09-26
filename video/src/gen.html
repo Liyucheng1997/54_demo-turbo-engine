@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><title>gen</title>
+<style>html,body{margin:0;background:#0a0d13;overflow:hidden}canvas{display:block;width:1280px;height:720px}</style>
+</head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<img id="bgEngine" src="clips/bg_engine.jpg" style="display:none">
+<img id="bgFront" src="clips/bg_front.jpg" style="display:none">
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 1280, H = 720;
+const FONT = "'Noto Sans SC','Microsoft YaHei',sans-serif";
+const RED = '#e3172b', ACC = '#ffc857';
+const COL = { in: '#4d9dff', comp: '#b9d4ff', pow: '#ff8a2a', ex: '#9aa3ad' };
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
+const easeOut = k => 1 - Math.pow(1 - clamp(k), 3);
+const prog = (t, a, d) => clamp((t - a) / d);
+function rnd(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function text(s, x, y, size, color, weight = 400, align = 'left', alpha = 1, spacing = 0) {
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = color; ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+  if (spacing) ctx.letterSpacing = spacing + 'px';
+  ctx.fillText(s, x, y); ctx.restore();
+}
+function bgImage(img, t, dur, zoom0, zoom1, dark, blur) {
+  const k = t / dur, z = zoom0 + (zoom1 - zoom0) * k;
+  ctx.save(); if (blur) ctx.filter = `blur(${blur}px)`;
+  const w = W * z, h = H * z; ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); ctx.restore();
+  ctx.fillStyle = `rgba(8,10,15,${dark})`; ctx.fillRect(0, 0, W, H);
+}
+function vignette(a = 0.75) {
+  const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.95);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+/* ======================= s1 片头 ======================= */
+function sTitle(t, P) {
+  bgImage(document.getElementById('bgEngine'), t, P.dur, 1.06, 1.16, 0.42, 2);
+  // 左侧暗化，便于文字
+  const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(8,10,15,.92)'); g.addColorStop(0.55, 'rgba(8,10,15,.55)'); g.addColorStop(1, 'rgba(8,10,15,.1)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); vignette(0.6);
+  // 转速表弧（右侧）
+  const cx = 1075, cy = 370, R = 180, a0 = Math.PI * 0.75, span = Math.PI * 1.5;
+  const sweep = easeOut(prog(t, 0.3, 2.2)) * 0.92;
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(cx, cy, R, a0, a0 + span); ctx.stroke();
+  for (let i = 0; i <= 10; i++) { const a = a0 + span * i / 10, r1 = R - 22, r2 = R - (i % 2 ? 30 : 40);
+    ctx.strokeStyle = i >= 8 ? 'rgba(227,23,43,.8)' : 'rgba(255,255,255,.35)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); ctx.stroke();
+    if (i % 2 === 0) text(String(i), cx + Math.cos(a) * (R - 62), cy + Math.sin(a) * (R - 62) + 7, 18, 'rgba(255,255,255,.55)', 600, 'center'); }
+  const gg = ctx.createLinearGradient(cx - R, 0, cx + R, 0); gg.addColorStop(0, '#4d9dff'); gg.addColorStop(0.7, '#ff4d6d'); gg.addColorStop(1, RED);
+  ctx.strokeStyle = gg; ctx.lineWidth = 10; ctx.shadowColor = RED; ctx.shadowBlur = 18; ctx.beginPath(); ctx.arc(cx, cy, R, a0, a0 + span * sweep); ctx.stroke(); ctx.shadowBlur = 0;
+  const na = a0 + span * sweep; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(na) * (R - 30), cy + Math.sin(na) * (R - 30)); ctx.stroke();
+  ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, 7); ctx.fill();
+  text(Math.round(sweep / 0.92 * 8000).toLocaleString(), cx, cy + 80, 44, '#fff', 700, 'center');
+  text('RPM', cx, cy + 110, 16, 'rgba(255,255,255,.5)', 600, 'center', 1, 4);
+  ctx.restore();
+  // 文字
+  const x = 110;
+  const a1 = ease(prog(t, 0.15, 0.6));
+  text('ENGINE  PRINCIPLES', x, 250 - 10 * (1 - a1), 18, RED, 700, 'left', a1, 6);
+  const title = '发动机是怎样工作的？';
+  [...title].forEach((ch, i) => { const k = easeOut(prog(t, 0.35 + i * 0.06, 0.5));
+    ctx.save(); ctx.font = `900 68px ${FONT}`; const off = ctx.measureText(title.slice(0, i)).width; ctx.restore();
+    text(ch, x + off, 345 + 30 * (1 - k), 68, '#fff', 900, 'left', k); });
+  const bar = easeOut(prog(t, 1.0, 0.8)); ctx.fillStyle = RED; ctx.fillRect(x, 378, 120 * bar, 6);
+  const a2 = ease(prog(t, 1.3, 0.7));
+  text('从一滴燃油，到车轮飞驰', x, 432, 30, '#d6dde8', 500, 'left', a2);
+  text('以 Ferrari F154 · 3.9L V8 双涡轮发动机为例', x, 474, 20, '#8b97ab', 400, 'left', a2);
+}
+
+/* ======================= s3 四冲程示意 ======================= */
+const CX = 440, CRY = 540, CR = 70, ROD = 185, HEADY = 205, BORE = 190;
+function pistonPin(th) { return CRY - (CR * Math.cos(th) + Math.sqrt(ROD * ROD - (CR * Math.sin(th)) ** 2)); }
+function crankAngle(t, K) {  // K: [[t, deg], ...]
+  if (t <= K[0][0]) return K[0][1];
+  for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const k = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]); return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * k; }
+  const L = K[K.length - 1]; return L[1] + (t - L[0]) * 55;
+}
+function valve(x, lift, color, label, side) {
+  // 气门：杆 + 盘
+  const y = HEADY + lift;
+  ctx.strokeStyle = '#c9d3e3'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, HEADY - 95 + lift); ctx.lineTo(x, y - 4); ctx.stroke();
+  ctx.fillStyle = '#c9d3e3'; ctx.beginPath(); ctx.moveTo(x - 30, y); ctx.lineTo(x + 30, y); ctx.lineTo(x + 8, y - 10); ctx.lineTo(x - 8, y - 10); ctx.closePath(); ctx.fill();
+  // 弹簧
+  ctx.strokeStyle = 'rgba(201,211,227,.55)'; ctx.lineWidth = 2; ctx.beginPath();
+  const top = HEADY - 150, bot = HEADY - 95 + lift; for (let i = 0; i <= 12; i++) { const yy = top + (bot - top) * i / 12; ctx.lineTo(x + (i % 2 ? 12 : -12), yy); } ctx.stroke();
+  if (lift > 2) { ctx.save(); ctx.globalAlpha = clamp(lift / 18); ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.shadowColor = color; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.moveTo(x - 30, y + 1); ctx.lineTo(x + 30, y + 1); ctx.stroke(); ctx.restore(); }
+}
+function label(s, x, y, tx, ty, align, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = 'rgba(214,221,232,.45)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+  ctx.fillStyle = '#d6dde8'; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); ctx.restore();
+  text(s, tx + (align === 'left' ? 8 : -8), ty + 7, 20, '#aeb8ca', 500, align, alpha);
+}
+function sCycle(t, P) {
+  ctx.fillStyle = '#0a0d13'; ctx.fillRect(0, 0, W, H);
+  // 背景网格
+  ctx.strokeStyle = 'rgba(77,157,255,.05)'; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  const deg = crankAngle(t, P.keys), th = deg * Math.PI / 180, cyc = ((deg % 720) + 720) % 720, stroke = Math.floor(cyc / 180), sp = (cyc % 180) / 180;
+  const pin = pistonPin(th), ptop = pin - 42, L = CX - BORE / 2, R = CX + BORE / 2;
+  const liftIn = stroke === 0 ? Math.sin(sp * Math.PI) * 22 : 0, liftEx = stroke === 3 ? Math.sin(sp * Math.PI) * 22 : 0;
+  // 标题
+  const a0 = ease(prog(t, 0.1, 0.5));
+  text('FOUR-STROKE CYCLE', 70, 78, 16, RED, 700, 'left', a0, 5);
+  text('四冲程循环', 70, 122, 40, '#fff', 900, 'left', a0);
+  text('曲轴转两圈 = 一个完整循环', 70, 156, 18, '#7f8ba0', 400, 'left', a0);
+
+  ctx.save(); ctx.translate(520, 78); ctx.scale(0.82, 0.82); ctx.translate(-440, -55);
+  // 缸内气体
+  const gasTop = HEADY, gasH = ptop - HEADY;
+  let gc, ga;
+  if (stroke === 0) { gc = COL.in; ga = 0.18 + 0.12 * sp; }
+  else if (stroke === 1) { gc = COL.comp; ga = 0.25 + 0.3 * sp; }
+  else if (stroke === 2) { gc = sp < 0.12 ? '#fff4c2' : COL.pow; ga = 0.75 - 0.5 * sp; }
+  else { gc = COL.ex; ga = 0.35 - 0.2 * sp; }
+  ctx.save(); ctx.globalAlpha = ga; ctx.fillStyle = gc; ctx.fillRect(L, gasTop, BORE, gasH); ctx.restore();
+  // 粒子
+  const N = 70;
+  for (let i = 0; i < N; i++) {
+    let px = L + 10 + rnd(i) * (BORE - 20), py = gasTop + 6 + rnd(i + 99) * Math.max(4, gasH - 12);
+    const jit = Math.sin(t * 6 + i) * 3; px += jit;
+    let c = gc, a = 0.8;
+    if (stroke === 0 && rnd(i + 7) < 0.3) { // 从进气道流入
+      const k = (t * 1.3 + rnd(i + 3)) % 1; px = L - 60 + k * 90; py = HEADY - 60 + k * 70 + Math.sin(i) * 8; }
+    if (stroke === 3 && rnd(i + 7) < 0.4) {
+      const k = (t * 1.3 + rnd(i + 3)) % 1; px = R - 30 + k * 90; py = HEADY + 10 - k * 70 + Math.sin(i) * 8; }
+    if (stroke === 2) { a = 0.9 - sp * 0.5; c = rnd(i + 5) < 0.5 ? '#ffd166' : '#ff6a2a'; }
+    ctx.globalAlpha = a; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, py, stroke === 1 ? 2.2 + sp : 2.6, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // 燃烧火焰
+  if (stroke === 2) {
+    const k = sp, fr = 40 + 160 * easeOut(k * 2.5);
+    const g = ctx.createRadialGradient(CX, HEADY + 8, 4, CX, HEADY + 8, fr);
+    g.addColorStop(0, `rgba(255,255,220,${0.95 * (1 - k)})`); g.addColorStop(0.35, `rgba(255,170,60,${0.8 * (1 - k)})`); g.addColorStop(1, 'rgba(255,90,20,0)');
+    ctx.save(); ctx.beginPath(); ctx.rect(L, HEADY, BORE, gasH); ctx.clip(); ctx.fillStyle = g; ctx.fillRect(L, HEADY, BORE, gasH); ctx.restore();
+    // 推力箭头
+    const ak = clamp(1 - k * 1.3); if (ak > 0) { ctx.save(); ctx.globalAlpha = ak; ctx.fillStyle = ACC;
+      for (const dx of [-45, 0, 45]) { const ay = ptop - 18; ctx.beginPath(); ctx.moveTo(CX + dx - 10, ay - 16); ctx.lineTo(CX + dx + 10, ay - 16); ctx.lineTo(CX + dx + 10, ay - 4); ctx.lineTo(CX + dx + 18, ay - 4); ctx.lineTo(CX + dx, ay + 10); ctx.lineTo(CX + dx - 18, ay - 4); ctx.lineTo(CX + dx - 10, ay - 4); ctx.closePath(); ctx.fill(); }
+      ctx.restore(); }
+  }
+  // 气缸壁
+  ctx.fillStyle = '#1b2331'; ctx.fillRect(L - 26, HEADY, 26, 250); ctx.fillRect(R, HEADY, 26, 250);
+  ctx.strokeStyle = '#3a4760'; ctx.lineWidth = 2; ctx.strokeRect(L - 26, HEADY, 26, 250); ctx.strokeRect(R, HEADY, 26, 250);
+  // 缸盖 + 气道
+  ctx.fillStyle = '#222c3d'; ctx.beginPath(); ctx.moveTo(L - 60, HEADY - 110); ctx.lineTo(R + 60, HEADY - 110); ctx.lineTo(R + 60, HEADY); ctx.lineTo(L - 60, HEADY); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#3a4760'; ctx.stroke();
+  // 进气道（左）、排气道（右）
+  ctx.fillStyle = 'rgba(77,157,255,.28)'; ctx.beginPath(); ctx.moveTo(L - 60, HEADY - 80); ctx.lineTo(CX - 60, HEADY - 50); ctx.lineTo(CX - 30, HEADY); ctx.lineTo(L + 5, HEADY); ctx.lineTo(L - 60, HEADY - 40); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,120,80,.22)'; ctx.beginPath(); ctx.moveTo(R + 60, HEADY - 80); ctx.lineTo(CX + 60, HEADY - 50); ctx.lineTo(CX + 30, HEADY); ctx.lineTo(R - 5, HEADY); ctx.lineTo(R + 60, HEADY - 40); ctx.closePath(); ctx.fill();
+  valve(CX - 52, liftIn, COL.in); valve(CX + 52, liftEx, '#ff8a5a');
+  // 火花塞
+  ctx.fillStyle = '#e6ecf5'; ctx.fillRect(CX - 7, HEADY - 125, 14, 60); ctx.fillStyle = '#8a95a8'; ctx.fillRect(CX - 11, HEADY - 65, 22, 50); ctx.fillStyle = '#c9d3e3'; ctx.fillRect(CX - 3, HEADY - 15, 6, 14);
+  const sparkOn = (cyc > 350 && cyc < 380);
+  if (sparkOn) { const k = 1 - Math.abs(cyc - 362) / 18; ctx.save(); ctx.globalAlpha = clamp(k); ctx.fillStyle = '#fff';
+    ctx.shadowColor = '#fff4a8'; ctx.shadowBlur = 40; ctx.beginPath(); ctx.arc(CX, HEADY + 4, 16, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff4a8'; ctx.lineWidth = 3; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3; ctx.beginPath(); ctx.moveTo(CX + Math.cos(a) * 20, HEADY + 4 + Math.sin(a) * 20); ctx.lineTo(CX + Math.cos(a) * 42, HEADY + 4 + Math.sin(a) * 42); ctx.stroke(); }
+    ctx.restore(); }
+  // 曲轴箱
+  ctx.strokeStyle = '#2b3547'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(CX, CRY, CR + 42, 0, 7); ctx.stroke();
+  // 曲柄 + 平衡块
+  const cpx = CX + CR * Math.sin(th), cpy = CRY - CR * Math.cos(th);
+  ctx.save(); ctx.translate(CX, CRY); ctx.rotate(th); ctx.fillStyle = '#3b4559';
+  ctx.beginPath(); ctx.arc(0, 0, 62, Math.PI * 0.2, Math.PI * 0.8); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = '#8893a6'; ctx.lineWidth = 22; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(CX, CRY); ctx.lineTo(cpx, cpy); ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.fillStyle = '#aab4c4'; ctx.beginPath(); ctx.arc(CX, CRY, 16, 0, 7); ctx.fill();
+  // 连杆
+  ctx.strokeStyle = '#b0bccd'; ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cpx, cpy); ctx.lineTo(CX, pin); ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.fillStyle = '#dfe6f0'; ctx.beginPath(); ctx.arc(cpx, cpy, 10, 0, 7); ctx.fill();
+  // 活塞
+  const pg = ctx.createLinearGradient(L, 0, R, 0); pg.addColorStop(0, '#9aa6b8'); pg.addColorStop(0.5, '#e8eef6'); pg.addColorStop(1, '#8e9aad');
+  ctx.fillStyle = pg; rr(L + 3, ptop, BORE - 6, 70, 5); ctx.fill();
+  ctx.fillStyle = '#5a6578'; for (const dy of [12, 22, 32]) ctx.fillRect(L + 3, ptop + dy, BORE - 6, 3);
+  ctx.fillStyle = '#4a5466'; ctx.beginPath(); ctx.arc(CX, pin, 10, 0, 7); ctx.fill();
+  // 曲轴旋转方向环（按冲程着色的 720° 进度）
+  const ringR = CR + 58, sc = [COL.in, COL.comp, COL.pow, COL.ex];
+  for (let s = 0; s < 4; s++) { ctx.strokeStyle = sc[s]; ctx.globalAlpha = s === stroke ? 0.9 : 0.18; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(CX, CRY, ringR + (s >= 2 ? 10 : 0), -Math.PI / 2 + (s % 2) * Math.PI, -Math.PI / 2 + (s % 2 + 1) * Math.PI); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  // 标注
+  const la = ease(prog(t, 0.3, 0.6));
+  label('进气门', CX - 70, HEADY - 30, 180, 250, 'right', la);
+  label('排气门', CX + 70, HEADY - 30, 700, 250, 'left', la);
+  label('火花塞', CX + 8, HEADY - 110, 700, 150, 'left', la);
+  label('活塞', R - 20, ptop + 40, 700, 390, 'left', la);
+  label('连杆', (cpx + CX) / 2 + 6, (cpy + pin) / 2, 180, 440, 'right', la);
+  label('曲轴', CX + 20, CRY + 10, 700, 600, 'left', la);
+
+  ctx.restore();
+  // 右侧冲程卡片
+  const cards = [['进气', 'INTAKE', '活塞下行，吸入空气与燃油', COL.in], ['压缩', 'COMPRESSION', '活塞上行，压缩混合气', COL.comp],
+                 ['做功', 'POWER', '点火燃烧，高压推动活塞', COL.pow], ['排气', 'EXHAUST', '活塞上行，排出废气', COL.ex]];
+  cards.forEach(([n, en, d, c], i) => {
+    const k = easeOut(prog(t, 0.25 + i * 0.12, 0.5)), x = 830 + 40 * (1 - k), y = 150 + i * 118, on = i === stroke && t > P.keys[0][0] - 0.1;
+    ctx.save(); ctx.globalAlpha = k;
+    rr(x, y, 380, 98, 12); ctx.fillStyle = on ? 'rgba(34,44,62,.95)' : 'rgba(18,23,33,.85)'; ctx.fill();
+    ctx.strokeStyle = on ? c : '#232c3c'; ctx.lineWidth = on ? 2 : 1; if (on) { ctx.shadowColor = c; ctx.shadowBlur = 22; } ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.fillStyle = c; ctx.globalAlpha = k * (on ? 1 : 0.35); rr(x, y, 6, 98, 3); ctx.fill(); ctx.globalAlpha = k;
+    text(`0${i + 1}`, x + 26, y + 42, 22, on ? c : '#4a5568', 800);
+    text(n, x + 70, y + 43, 28, on ? '#fff' : '#7f8ba0', 800);
+    text(en, x + 70 + (n.length * 30) + 12, y + 42, 13, on ? c : '#4a5568', 700, 'left', 1, 3);
+    text(d, x + 70, y + 76, 17, on ? '#c9d3e3' : '#5b6779', 400);
+    if (on) { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(x + 70, y + 86, 290, 3); ctx.fillStyle = c; ctx.fillRect(x + 70, y + 86, 290 * sp, 3); }
+    ctx.restore();
+  });
+}
+
+/* ======================= s8 片尾 ======================= */
+function sOutro(t, P) {
+  bgImage(document.getElementById('bgFront'), t, P.dur, 1.12, 1.04, 0.8, 6); vignette(0.8);
+  const nodes = [['燃油', '化学能', '#ffc857'], ['燃烧', '热能', '#ff8a2a'], ['活塞', '往复运动', '#ff5a5a'], ['曲轴', '旋转', '#e3172b'], ['变速箱', '扭矩放大', '#a78bfa'], ['车轮', '速度', '#4d9dff']];
+  const bw = 150, gap = 38, total = nodes.length * bw + (nodes.length - 1) * gap, x0 = (W - total) / 2, y = 250;
+  nodes.forEach(([n, e, c], i) => {
+    const k = easeOut(prog(t, 0.25 + i * 0.3, 0.45)), x = x0 + i * (bw + gap);
+    ctx.save(); ctx.globalAlpha = k; ctx.translate(0, 20 * (1 - k));
+    rr(x, y, bw, 110, 14); ctx.fillStyle = 'rgba(18,23,33,.9)'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.shadowColor = c; ctx.shadowBlur = 16 * k; ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.fillStyle = c; rr(x, y, bw, 6, 3); ctx.fill();
+    text(n, x + bw / 2, y + 60, 32, '#fff', 800, 'center');
+    text(e, x + bw / 2, y + 92, 17, c, 500, 'center');
+    ctx.restore();
+    if (i < nodes.length - 1) { const ka = easeOut(prog(t, 0.45 + i * 0.3, 0.3)); ctx.save(); ctx.globalAlpha = ka; ctx.fillStyle = '#7f8ba0';
+      const ax = x + bw + 8, ay = y + 55; ctx.beginPath(); ctx.moveTo(ax, ay - 7); ctx.lineTo(ax + 16 * ka, ay - 7); ctx.lineTo(ax + 16 * ka, ay - 13); ctx.lineTo(ax + 24 * ka, ay); ctx.lineTo(ax + 16 * ka, ay + 13); ctx.lineTo(ax + 16 * ka, ay + 7); ctx.lineTo(ax, ay + 7); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  });
+  // 流动光点
+  const fl = prog(t, 2.2, 2.4);
+  if (fl > 0 && fl < 1) { const px = x0 + fl * total; const g = ctx.createRadialGradient(px, y + 118, 0, px, y + 118, 60); g.addColorStop(0, 'rgba(255,200,87,.9)'); g.addColorStop(1, 'rgba(255,200,87,0)'); ctx.fillStyle = g; ctx.fillRect(px - 60, y + 100, 120, 36); }
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x0, y + 117, total, 2);
+  const a = ease(prog(t, 2.0, 0.8));
+  text('Ferrari F154 · V8 双涡轮发动机', W / 2, 470, 40, '#fff', 900, 'center', a);
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = RED; ctx.fillRect(W / 2 - 50, 492, 100, 4); ctx.restore();
+  text('3D 参数化原理与动力传递可视化', W / 2, 532, 22, '#aeb8ca', 500, 'center', a);
+}
+
+const SCENES = { s1_title: sTitle, s3_cycle: sCycle, s8_outro: sOutro };
+window.draw = (id, t, P) => { ctx.setTransform(1.5, 0, 0, 1.5, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; SCENES[id](t, P); };
+</script>
+</body></html>

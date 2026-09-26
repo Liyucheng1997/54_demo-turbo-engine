@@ -31,6 +31,20 @@
 - **交互**：油门 / 挡位 / 慢放倍率 / 暂停 / 单步 10° / 下一冲程 / 透视度滑块 / 图层开关 / 视角预设 / 自动环绕；悬停任意零件显示说明，底部能量传递链可高亮对应零件。
 - 快捷键：`空格` 暂停，`→` 单步，`↑↓` 油门。
 
+## 讲解视频
+
+[`video/发动机原理讲解.mp4`](video/发动机原理讲解.mp4)（57 s · 1080p · 中文配音 + 字幕）：片头 → 单缸四冲程 → 四冲程示意动画 → F154 V8 点火顺序 → 曲柄连杆 → 涡轮增压 → 动力传递 → 能量链片尾。
+
+画面由本项目页面逐帧确定性录制（Playwright 接管 `performance.now` / `requestAnimationFrame`）加 Canvas 自绘动画组成；配音为 edge-tts `zh-CN-YunxiNeural`，字幕按词级时间戳对齐，背景音乐与转场音效由 numpy 合成，ffmpeg 完成转场、字幕烧录与混音。生成脚本见 `video/src/`：
+
+```bash
+python -m http.server 8765          # 在项目根目录
+cd video/src
+python tts.py && python rec_project.py && python rec_gen.py && python music.py && python build.py
+```
+
+改旁白只需编辑 `video/src/script.py` 后重跑上述流程。
+
 ## 运行
 
 直接打开 `index.html`（需联网加载 Three.js r128 CDN），或部署到任意静态服务器。旧版单缸 / 直列四缸模型保留在 `legacy/`。
@@ -42,5 +56,6 @@
 
 ## 版本
 
-- **v2.0** — 重做为 Ferrari F154 V8 双涡轮全参数化模型 + 动力传递链 + p-V / 扭矩 / 配气图表
+- **v2.1** — 新增 57 秒原理讲解视频（配音 + 字幕 + 转场）及可复现的视频生成脚本
+- v2.0 — 重做为 Ferrari F154 V8 双涡轮全参数化模型 + 动力传递链 + p-V / 扭矩 / 配气图表
 - v1.0 — 单缸四冲程模型 + 直列四缸涡轮增压模型（`legacy/`）
