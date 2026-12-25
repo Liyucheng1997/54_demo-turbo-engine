@@ -6,6 +6,7 @@ MIN_CSS = "#hint,#tip{display:none!important}"
 SETUP_JS = r"""
 (cfg) => {
   const A = window.APP, st = A.st;
+  if (A.setLayer) { A.setLayer('drive', true); A.setLayer('pipes', true); }   // v3 默认只展示发动机本体，录制需要整套传动
   window.__cam = (p, t) => { A.camera.position.set(...p); A.controls.target.set(...t); };
   window.__lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
   // 围绕 target 在水平面旋转 deg
@@ -28,7 +29,7 @@ SETUP_JS = r"""
 def open_engine(browser, css=CLEAN_CSS, **cfg):
     pg = new_page(browser)
     pg.goto("http://localhost:8765/index.html")
-    pg.wait_for_function("window.APP !== undefined", timeout=60000)
+    pg.wait_for_function("window.READY === true", timeout=60000)
     pg.add_style_tag(content=css)
     pg.evaluate(SETUP_JS, cfg)
     return pg

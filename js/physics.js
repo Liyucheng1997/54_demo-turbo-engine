@@ -161,7 +161,9 @@ window.PHYS = (function () {
     state.torqueMean = targetTorque(state.rpm) * (0.15 + 0.85 * state.throttle);
     state.power = state.torqueMean * state.rpm * 2 * Math.PI / 60 / 1000; // kW
     // 扭矩历史（按曲轴角记录）
-    const idx = Math.floor(state.crank) % 720;
+    // 一帧可能跨过多度：把中间的角度线性补齐，曲线才连续
+    const idx = Math.floor(state.crank) % 720, gap = mod(idx - state.histIdx, 720), t0 = state.torqueHist[state.histIdx];
+    if (gap > 0 && gap < 60) for (let k = 1; k < gap; k++) state.torqueHist[(state.histIdx + k) % 720] = lerp(t0, state.torque, k / gap);
     state.torqueHist[idx] = state.torque; state.histIdx = idx;
     // --- 传动 ---
     const ratio = S.gears[state.gear - 1] * S.finalDrive;

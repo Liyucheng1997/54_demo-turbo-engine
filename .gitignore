@@ -13,3 +13,6 @@ desktop.ini
 
 # Claude dev preview
 .claude/
+node_modules/
+modeling/cache/
+__pycache__/
